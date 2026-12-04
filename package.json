@@ -1,0 +1,23 @@
+{
+  "name": "rr41-hardcore-live-calc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RR 4.1 Hardcore Live Calc — Real-time damage calculator and run tracker for Pokémon Radical Red 4.1 Hardcore",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n BRIDGE,WEB -c cyan,magenta \"npm run dev -w @rr41/bridge\" \"npm run dev -w @rr41/web\"",
+    "dev:sim": "concurrently -n BRIDGE,WEB,SIM -c cyan,magenta,yellow \"npm run dev -w @rr41/bridge\" \"npm run dev -w @rr41/web\" \"npm run sim -w @rr41/bridge\"",
+    "dev:bridge": "npm run dev -w @rr41/bridge",
+    "dev:web": "npm run dev -w @rr41/web",
+    "sim": "npm run sim -w @rr41/bridge",
+    "build": "npm run build -w @rr41/shared && npm run build -w @rr41/bridge && npm run build -w @rr41/web",
+    "typecheck": "npm run typecheck -w @rr41/shared && npm run typecheck -w @rr41/bridge && npm run typecheck -w @rr41/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

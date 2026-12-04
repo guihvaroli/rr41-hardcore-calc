@@ -1,0 +1,372 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ClipboardPaste } from 'lucide-react';
+import type { StarterType } from '@rr41/shared';
+import { FieldControlsBar } from './components/calc/FieldControlsBar';
+import { Matrix6v6View } from './components/calc/Matrix6v6View';
+import { OneVsOneView } from './components/calc/OneVsOneView';
+import {
+  WorkspaceHeader,
+  type CalcViewMode,
+} from './components/calc/WorkspaceHeader';
+import { BossSidebar } from './components/layout/BossSidebar';
+import { LivePartyBar } from './components/layout/LivePartyBar';
+import { ImportPartyModal } from './components/modals/ImportPartyModal';
+import { ManageBossesModal } from './components/modals/ManageBossesModal';
+import { useBattleState } from './hooks/useBattleState';
+import { useBossProgress } from './hooks/useBossProgress';
+import { usePartySync } from './hooks/usePartySync';
+import { useTheme } from './hooks/useTheme';
+import { SpriteImage } from './components/common/SpriteImage';
+import { getPokemonSpriteCandidates } from './utils/sprites';
+
+const STARTER_STORAGE_KEY = 'rr41_player_starter_v1';
+
+function loadInitialStarter(): StarterType | null {
+  try {
+    const raw = localStorage.getItem(STARTER_STORAGE_KEY);
+    if (raw === 'fire' || raw === 'water' || raw === 'grass') return raw;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function App() {
+  const { theme, toggleTheme } = useTheme();
+
+  const {
+    party,
+    connectionStatus,
+    source,
+    lastSyncAt,
+    lastNote,
+    applyShowdownParty,
+    clearParty,
+  } = usePartySync();
+
+  const {
+    bosses,
+    defeatedIds,
+    seedIds,
+    toggleDefeated,
+    upsertBoss,
+    deleteCustomBoss,
+    importBossesJson,
+    exportBossesJson,
+    resetCustomBosses,
+  } = useBossProgress();
+
+  const [playerStarter, setPlayerStarter] = useState<StarterType | null>(() =>
+    loadInitialStarter(),
+  );
+
+  const visibleBosses = useMemo(() => {
+    if (!playerStarter) return bosses;
+    return bosses.filter(
+      (b) => !b.playerStarter || b.playerStarter === playerStarter,
+    );
+  }, [bosses, playerStarter]);
+
+  const handleToggleStarter = (starter: StarterType) => {
+    setPlayerStarter((prev) => {
+      const next = prev === starter ? null : starter;
+      try {
+        if (next) {
+          localStorage.setItem(STARTER_STORAGE_KEY, next);
+        } else {
+          localStorage.removeItem(STARTER_STORAGE_KEY);
+        }
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const [selectedBossId, setSelectedBossId] = useState<string>(
+    () => visibleBosses[0]?.id ?? '',
+  );
+  const [selectedPlayerIdx, setSelectedPlayerIdx] = useState(0);
+  const [selectedBossMonIdx, setSelectedBossMonIdx] = useState(0);
+  const [viewMode, setViewMode] = useState<CalcViewMode>('1v1');
+  const [isImportPartyOpen, setIsImportPartyOpen] = useState(false);
+  const [isManageBossesOpen, setIsManageBossesOpen] = useState(false);
+
+  // Se o boss atualmente selecionado for excluído pelo filtro de inicial, muda para o primeiro compatível
+  useEffect(() => {
+    if (visibleBosses.length > 0 && !visibleBosses.some((b) => b.id === selectedBossId)) {
+      setSelectedBossId(visibleBosses[0].id);
+    }
+  }, [visibleBosses, selectedBossId]);
+
+  const activeBoss = useMemo(
+    () =>
+      visibleBosses.find((b) => b.id === selectedBossId) ??
+      visibleBosses[0] ??
+      null,
+    [visibleBosses, selectedBossId],
+  );
+
+  useEffect(() => {
+    if (selectedPlayerIdx >= party.length) {
+      setSelectedPlayerIdx(0);
+    }
+  }, [party.length, selectedPlayerIdx]);
+
+  useEffect(() => {
+    setSelectedBossMonIdx(0);
+  }, [activeBoss?.id]);
+
+  const {
+    field,
+    fieldModified,
+    playerOverrides,
+    bossOverrides,
+    updateField,
+    resetFieldToBoss,
+    setSideHpPercent,
+    setSideStatus,
+    setSideBoost,
+    resetFighterOverride,
+  } = useBattleState(activeBoss);
+
+  const selectedPlayerMon = party[selectedPlayerIdx] ?? party[0];
+
+  const handleSelectMatrixMatchup = (playerIdx: number, bossIdx: number) => {
+    setSelectedPlayerIdx(playerIdx);
+    setSelectedBossMonIdx(bossIdx);
+    setViewMode('1v1');
+  };
+
+  return (
+    <div
+      className="flex h-screen w-screen overflow-hidden"
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+    >
+      {/* Área 1: Sidebar Esquerda (Progressão da Run) */}
+      <BossSidebar
+        bosses={visibleBosses}
+        selectedBossId={activeBoss?.id ?? ''}
+        defeatedIds={defeatedIds}
+        theme={theme}
+        playerStarter={playerStarter}
+        onSelectStarter={handleToggleStarter}
+        onToggleTheme={toggleTheme}
+        onSelectBoss={setSelectedBossId}
+        onToggleDefeated={toggleDefeated}
+        onOpenManageBosses={() => setIsManageBossesOpen(true)}
+      />
+
+      {/* Coluna Direita: Área 2 (Live Party) + Área 3 (Calculadora) */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <LivePartyBar
+          party={party}
+          selectedPlayerIndex={selectedPlayerIdx}
+          onSelectPlayerIndex={setSelectedPlayerIdx}
+          connectionStatus={connectionStatus}
+          source={source}
+          lastSyncAt={lastSyncAt}
+          lastNote={lastNote}
+          levelCap={activeBoss?.levelCap ?? 100}
+          onOpenImportParty={() => setIsImportPartyOpen(true)}
+          onClearParty={clearParty}
+        />
+
+        <main className="flex-1 overflow-y-auto px-6 py-5">
+          {activeBoss ? (
+            <div className="mx-auto max-w-[1440px] space-y-5">
+              <WorkspaceHeader
+                boss={activeBoss}
+                viewMode={viewMode}
+                onChangeViewMode={setViewMode}
+              />
+
+              <FieldControlsBar
+                field={field}
+                fieldModified={fieldModified}
+                onUpdateField={updateField}
+                onResetField={resetFieldToBoss}
+              />
+
+              {selectedPlayerMon ? (
+                viewMode === '1v1' ? (
+                  <OneVsOneView
+                    playerMon={selectedPlayerMon}
+                    boss={activeBoss}
+                    selectedBossIndex={selectedBossMonIdx}
+                    onSelectBossIndex={setSelectedBossMonIdx}
+                    field={field}
+                    playerOverride={playerOverrides[selectedPlayerMon.id]}
+                    bossOverride={
+                      activeBoss.team[selectedBossMonIdx]
+                        ? bossOverrides[activeBoss.team[selectedBossMonIdx].id]
+                        : undefined
+                    }
+                    onChangeHpPercent={setSideHpPercent}
+                    onChangeStatus={setSideStatus}
+                    onChangeBoost={setSideBoost}
+                    onResetOverride={resetFighterOverride}
+                  />
+                ) : (
+                  <Matrix6v6View
+                    party={party}
+                    boss={activeBoss}
+                    field={field}
+                    playerOverrides={playerOverrides}
+                    bossOverrides={bossOverrides}
+                    onSelectMatchup={handleSelectMatrixMatchup}
+                  />
+                )
+              ) : (
+                <div className="space-y-4">
+                  {/* Aviso limpo enquanto nenhum .sav / party foi carregado */}
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-5 py-4"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    <div>
+                      <p
+                        className="text-sm font-semibold"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        Nenhum time carregado ainda
+                      </p>
+                      <p
+                        className="mt-0.5 text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Anexe seu arquivo <code className="font-mono">.sav</code> no
+                        bridge local, conecte o mGBA ou cole seu time no formato
+                        Showdown para liberar os cálculos de dano.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsImportPartyOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-on)',
+                      }}
+                    >
+                      <ClipboardPaste className="h-3.5 w-3.5" />
+                      Importar Showdown
+                    </button>
+                  </div>
+
+                  {/* Prévia do time do boss selecionado para consulta imediata */}
+                  <div>
+                    <h3
+                      className="mb-2 text-[11px] font-bold tracking-wider uppercase"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      Time de {activeBoss.name} ({activeBoss.team.length} Pokémon)
+                    </h3>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                      {activeBoss.team.map((mon) => (
+                        <div
+                          key={mon.id}
+                          className="rounded-xl border p-3.5"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-default)',
+                            boxShadow: 'var(--shadow-card)',
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <SpriteImage
+                              candidates={getPokemonSpriteCandidates(mon, true)}
+                              alt={mon.species}
+                              size={54}
+                              framed
+                              animateFallback
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span
+                                  className="truncate text-sm font-bold"
+                                  style={{ color: 'var(--text-primary)' }}
+                                >
+                                  {mon.species}
+                                </span>
+                                <span
+                                  className="shrink-0 font-mono text-xs tabular-nums"
+                                  style={{ color: 'var(--text-muted)' }}
+                                >
+                                  Lv.{mon.level} · {mon.nature}
+                                </span>
+                              </div>
+                              <p
+                                className="mt-1 truncate text-xs"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                {mon.ability || '—'} ·{' '}
+                                <strong style={{ color: 'var(--text-primary)' }}>
+                                  {mon.item || 'Sem item'}
+                                </strong>
+                              </p>
+                            </div>
+                          </div>
+                          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                            {mon.moves.map((mv, i) => (
+                              <span
+                                key={`${mon.id}-${i}`}
+                                className="truncate rounded border px-2 py-1 text-[11px] font-medium"
+                                style={{
+                                  backgroundColor: 'var(--bg-app)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: 'var(--text-primary)',
+                                }}
+                              >
+                                {mv}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className="flex h-full items-center justify-center text-sm"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Selecione um boss para começar.
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Modais */}
+      <ImportPartyModal
+        isOpen={isImportPartyOpen}
+        defaultLevel={activeBoss?.levelCap ?? 27}
+        onClose={() => setIsImportPartyOpen(false)}
+        onImport={applyShowdownParty}
+      />
+
+      <ManageBossesModal
+        isOpen={isManageBossesOpen}
+        bosses={bosses}
+        seedIds={seedIds}
+        onClose={() => setIsManageBossesOpen(false)}
+        onUpsertBoss={upsertBoss}
+        onDeleteCustomBoss={deleteCustomBoss}
+        onExportJson={exportBossesJson}
+        onImportJson={importBossesJson}
+        onResetToSeed={resetCustomBosses}
+      />
+    </div>
+  );
+}
+
+export default App;

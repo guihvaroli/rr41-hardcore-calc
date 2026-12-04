@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@layer base {
+  /* =========================================================================
+     LIGHT THEME — Off-white Neve, Linhas Pretas, Detalhes Vermelho Pastel
+     ========================================================================= */
+  :root,
+  html[data-theme="light"] {
+    color-scheme: light;
+
+    --bg-app: #f7f6f2;         /* off-white neve */
+    --bg-surface: #ffffff;     /* cards limpos */
+    --bg-subtle: #f0eee9;      /* áreas secundárias */
+    --bg-hover: #eae7e0;
+
+    --border-strong: #1c1c1e;  /* linhas pretas estruturais */
+    --border-default: #d6d3cc; /* divisórias internas limpas */
+    --border-subtle: #e7e4de;
+
+    --text-primary: #141416;
+    --text-secondary: #4a4a50;
+    --text-muted: #787880;
+
+    --accent: #df6b6b;         /* vermelho pastel */
+    --accent-hover: #cf5959;
+    --accent-soft: #fceeee;
+    --accent-border: #eab3b3;
+    --accent-text: #a93838;
+    --accent-on: #ffffff;
+
+    /* Semântica tática clean (alta legibilidade no branco neve) */
+    --ok-bg: #edf8f2;
+    --ok-border: #8fd1ae;
+    --ok-text: #1b6b43;
+
+    --warn-bg: #fdf6e7;
+    --warn-border: #e4c078;
+    --warn-text: #8c5c11;
+
+    --danger-bg: #fdeeee;
+    --danger-border: #e59898;
+    --danger-text: #a62b2b;
+
+    --info-bg: #eef4fb;
+    --info-border: #a4c2e6;
+    --info-text: #22548a;
+
+    --shadow-card: 0 1px 2px rgba(20, 20, 22, 0.04);
+  }
+
+  /* =========================================================================
+     DARK THEME — Preto Fosco, Linhas Limpas, Detalhes em Vermelho
+     ========================================================================= */
+  html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-app: #111112;         /* preto fosco */
+    --bg-surface: #18181a;     /* superfície fosca */
+    --bg-subtle: #202023;      /* secundário */
+    --bg-hover: #28282c;
+
+    --border-strong: #3c3c42;  /* linhas estruturais limpas */
+    --border-default: #2b2b30;
+    --border-subtle: #222226;
+
+    --text-primary: #f2f2f3;
+    --text-secondary: #b0b0b8;
+    --text-muted: #7b7b85;
+
+    --accent: #eab308;         /* amarelo Ultra Ball no preto fosco */
+    --accent-hover: #facc15;
+    --accent-soft: #26200e;
+    --accent-border: #7a6216;
+    --accent-text: #f5d362;
+    --accent-on: #111112;
+
+    /* Semântica tática clean no preto fosco */
+    --ok-bg: #12241b;
+    --ok-border: #2c6649;
+    --ok-text: #74d9a3;
+
+    --warn-bg: #261f12;
+    --warn-border: #6e5525;
+    --warn-text: #ebc06b;
+
+    --danger-bg: #2b1517;
+    --danger-border: #823034;
+    --danger-text: #f48688;
+
+    --info-bg: #151e2b;
+    --info-border: #2e4d73;
+    --info-text: #8abbf0;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  body {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Movimento idle pixel-art clássico de batalha (GBA/DS) para PNGs Gen 6–9 e formas RR 4.1 */
+@keyframes pokemon-idle-bob {
+  0%,
+  100% {
+    transform: translateY(0) scaleX(1) scaleY(1);
+  }
+  25% {
+    transform: translateY(-2px) scaleX(0.98) scaleY(1.03);
+  }
+  50% {
+    transform: translateY(0) scaleX(1.02) scaleY(0.97);
+  }
+  75% {
+    transform: translateY(-1px) scaleX(0.99) scaleY(1.02);
+  }
+}
+
+.pokemon-idle-bob {
+  transform-origin: bottom center;
+  animation: pokemon-idle-bob 1.2s steps(4, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokemon-idle-bob {
+    animation: none;
+  }
+}
+
+/* Scrollbar discreta respeitando o tema */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
