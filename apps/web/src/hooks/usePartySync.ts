@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  parseRadRed41SaveBytes,
   parseShowdownTeam,
   type BridgeStatusPayload,
   type PartySyncEvent,
@@ -41,6 +42,9 @@ export interface PartySyncState {
     showdownText: string,
     defaultLevel?: number,
   ) => { ok: boolean; count: number; error?: string };
+  applySavFile: (
+    file: File,
+  ) => Promise<{ ok: boolean; count: number; error?: string }>;
   clearParty: () => void;
 }
 
@@ -187,6 +191,56 @@ export function usePartySync(): PartySyncState {
     [],
   );
 
+  const applySavFile = useCallback(async (file: File) => {
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseRadRed41SaveBytes(new Uint8Array(buf));
+      if (!parsed.ok || parsed.party.length === 0) {
+        return {
+          ok: false,
+          count: 0,
+          error: parsed.message ?? 'Não foi possível ler a party deste .sav.',
+        };
+      }
+
+      const event: PartySyncEvent = {
+        timestamp: new Date().toISOString(),
+        source: 'sav-watcher',
+        party: parsed.party,
+        meta: {
+          note: `Save ${file.name} (Slot ${parsed.activeSlot}, ${parsed.party.length} Pokémon)`,
+        },
+      };
+
+      setParty(parsed.party);
+      setSource('sav-watcher');
+      setLastSyncAt(event.timestamp);
+      setLastNote(event.meta?.note ?? null);
+
+      try {
+        localStorage.setItem(MANUAL_PARTY_STORAGE_KEY, JSON.stringify(parsed.party));
+      } catch {
+        // ignore quota errors
+      }
+
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        const msg: WsClientMessage = {
+          type: 'MANUAL_PARTY_PUSH',
+          payload: event,
+        };
+        wsRef.current.send(JSON.stringify(msg));
+      }
+
+      return { ok: true, count: parsed.party.length };
+    } catch (err) {
+      return {
+        ok: false,
+        count: 0,
+        error: err instanceof Error ? err.message : 'Erro ao ler o arquivo .sav.',
+      };
+    }
+  }, []);
+
   const clearParty = useCallback(() => {
     setParty([]);
     setLastSyncAt(null);
@@ -206,6 +260,7 @@ export function usePartySync(): PartySyncState {
     lastNote,
     bridgeStatus,
     applyShowdownParty,
+    applySavFile,
     clearParty,
   };
 }

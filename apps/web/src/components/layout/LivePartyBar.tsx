@@ -1,4 +1,5 @@
-import { AlertTriangle, ClipboardPaste, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertTriangle, ClipboardPaste, FileUp, Trash2 } from 'lucide-react';
 import type { PokemonInstance, SyncSource } from '@rr41/shared';
 import type { WsConnectionStatus } from '../../hooks/usePartySync';
 import { getPokemonSpriteCandidates } from '../../utils/sprites';
@@ -15,6 +16,7 @@ interface LivePartyBarProps {
   lastNote: string | null;
   levelCap: number;
   onOpenImportParty: () => void;
+  onUploadSav: (file: File) => Promise<{ ok: boolean; count: number; error?: string }>;
   onClearParty: () => void;
 }
 
@@ -49,8 +51,19 @@ export function LivePartyBar({
   lastNote,
   levelCap,
   onOpenImportParty,
+  onUploadSav,
   onClearParty,
 }: LivePartyBarProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [savError, setSavError] = useState<string | null>(null);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const res = await onUploadSav(file);
+    setSavError(res.ok ? null : (res.error ?? 'Erro ao ler .sav'));
+  };
   const statusInfo =
     connectionStatus === 'connected'
       ? { label: 'Conectado', dotColor: '#22a06b' }
@@ -104,7 +117,22 @@ export function LivePartyBar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".sav"
+            className="hidden"
+            onChange={(e) => void handleFileChange(e)}
+          />
+          {savError && (
+            <span
+              className="text-[11px] font-medium"
+              style={{ color: 'var(--danger-text)' }}
+            >
+              {savError}
+            </span>
+          )}
           {party.length > 0 && (
             <button
               type="button"
@@ -123,7 +151,7 @@ export function LivePartyBar({
           )}
           <button
             type="button"
-            onClick={onOpenImportParty}
+            onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85"
             style={{
               backgroundColor: 'var(--bg-app)',
@@ -131,8 +159,21 @@ export function LivePartyBar({
               color: 'var(--text-primary)',
             }}
           >
+            <FileUp className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+            Anexar .sav
+          </button>
+          <button
+            type="button"
+            onClick={onOpenImportParty}
+            className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--bg-app)',
+              borderColor: 'var(--border-default)',
+              color: 'var(--text-primary)',
+            }}
+          >
             <ClipboardPaste className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-            Importar Showdown
+            Showdown
           </button>
         </div>
       </div>

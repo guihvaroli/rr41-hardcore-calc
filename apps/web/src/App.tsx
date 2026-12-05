@@ -41,6 +41,7 @@ export function App() {
     lastSyncAt,
     lastNote,
     applyShowdownParty,
+    applySavFile,
     clearParty,
   } = usePartySync();
 
@@ -172,6 +173,7 @@ export function App() {
           lastNote={lastNote}
           levelCap={activeBoss?.levelCap ?? 100}
           onOpenImportParty={() => setIsImportPartyOpen(true)}
+          onUploadSav={applySavFile}
           onClearParty={clearParty}
         />
 
